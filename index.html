@@ -442,24 +442,21 @@
     const statusText = document.getElementById("statusText");
 
     // ---------- VOICE OUTPUT (female voice) ----------
+    const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const NativeTTS = isNative && window.Capacitor.Plugins ? window.Capacitor.Plugins.TextToSpeech : null;
     const FEMALE_HINTS = /female|woman|girl|swara|heera|kalpana|lekha|neerja|google.*(hindi|हिन्दी)|hi-in-x-(hia|hic|cfn)|aditi|raveena|priya/i;
     const MALE_HINTS = /\bmale\b|madhur|hemant|prabhat|ravi|rishi|hi-in-x-(hid|hie)/i;
     let voices = [];
     let selectedVoiceURI = localStorage.getItem("hunter_voice") || "";
     let pitch = parseFloat(localStorage.getItem("hunter_pitch") || "1.25");
 
-    function loadVoices() {
-      if (!("speechSynthesis" in window)) return;
-      voices = window.speechSynthesis.getVoices();
+    function renderVoiceList() {
       const sel = document.getElementById("voiceSelect");
-      if (!voices.length) { sel.innerHTML = "<option>Koi voice nahi mili</option>"; return; }
-
-      // Hindi pehle, phir English-India, phir baaki
-      const rank = (v) => v.lang.startsWith("hi") ? 0 : v.lang === "en-IN" ? 1 : 2;
+      if (!voices.length) { sel.innerHTML = "<option>Default voice</option>"; return; }
+      const rank = (v) => v.lang.toLowerCase().startsWith("hi") ? 0 : v.lang === "en-IN" ? 1 : 2;
       const sorted = [...voices].sort((x, y) => rank(x) - rank(y));
       sel.innerHTML = sorted.map(v =>
         `<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join("");
-
       if (!voices.some(v => v.voiceURI === selectedVoiceURI)) {
         const best = pickFemaleVoice();
         selectedVoiceURI = best ? best.voiceURI : sorted[0].voiceURI;
@@ -467,9 +464,24 @@
       sel.value = selectedVoiceURI;
     }
 
+    async function loadVoices() {
+      try {
+        if (NativeTTS) {
+          const r = await NativeTTS.getSupportedVoices();
+          voices = (r.voices || []).map((v, i) => ({
+            name: v.name || ("Voice " + i), lang: v.lang || "hi-IN",
+            voiceURI: "n" + i, idx: i
+          }));
+        } else if ("speechSynthesis" in window) {
+          voices = window.speechSynthesis.getVoices();
+        }
+        renderVoiceList();
+      } catch (e) {}
+    }
+
     function pickFemaleVoice() {
-      const hindi = voices.filter(v => v.lang.toLowerCase().startsWith("hi"));
-      const indian = voices.filter(v => v.lang === "en-IN");
+      const hindi = voices.filter(v => v.lang.toLowerCase().replace("_", "-").startsWith("hi"));
+      const indian = voices.filter(v => v.lang.replace("_", "-") === "en-IN");
       const pool = hindi.length ? hindi : indian.length ? indian : voices;
       return pool.find(v => FEMALE_HINTS.test(v.name + " " + v.voiceURI))
           || pool.find(v => !MALE_HINTS.test(v.name + " " + v.voiceURI))
@@ -489,22 +501,34 @@
     }
 
     try {
-      if ("speechSynthesis" in window) {
-        loadVoices();
-        window.speechSynthesis.onvoiceschanged = loadVoices;
-      }
+      loadVoices();
+      if (!NativeTTS && "speechSynthesis" in window) window.speechSynthesis.onvoiceschanged = loadVoices;
     } catch (e) {}
     document.getElementById("pitchRange").value = pitch;
     document.getElementById("pitchVal").textContent = pitch.toFixed(2);
 
     function speak(text) {
       try {
+        const clean = text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[☀-➿]/g, "");
+        const v = voices.find(x => x.voiceURI === selectedVoiceURI);
+
+        // APK: native Android text-to-speech
+        if (NativeTTS) {
+          const opts = { text: clean, lang: v ? v.lang : "hi-IN", rate: 1.0, pitch: pitch, volume: 1.0, queueStrategy: 0 };
+          if (v && typeof v.idx === "number") opts.voice = v.idx;
+          NativeTTS.speak(opts).catch(() => {
+            // voice fail ho to default se dobara
+            NativeTTS.speak({ text: clean, lang: "hi-IN", rate: 1.0, pitch: pitch, volume: 1.0, queueStrategy: 0 }).catch(() => {});
+          });
+          return;
+        }
+
+        // Browser
         if (!("speechSynthesis" in window)) return;
-        const clean = text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]/g, "");
         const say = (useVoice) => {
           const utter = new SpeechSynthesisUtterance(clean);
-          const v = useVoice ? voices.find(x => x.voiceURI === selectedVoiceURI) : null;
-          if (v) { utter.voice = v; utter.lang = v.lang; } else { utter.lang = "hi-IN"; }
+          const vv = useVoice ? v : null;
+          if (vv) { utter.voice = vv; utter.lang = vv.lang; } else { utter.lang = "hi-IN"; }
           utter.pitch = pitch;
           utter.rate = 1;
           utter.onerror = () => { if (useVoice) say(false); };
@@ -518,7 +542,6 @@
     // ---------- VOICE INPUT (mic) ----------
     let listening = false;
     let recognition = null;
-    const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     const NativeSR = isNative ? window.Capacitor.Plugins.SpeechRecognition : null;
     const WebSR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
