@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hunter — AI Assistant</title>
+  <style>
+    :root {
+      --bg: #070913;
+      --card: rgba(20, 26, 48, 0.85);
+      --border: rgba(120, 145, 255, 0.22);
+      --text: #f3f6ff;
+      --muted: #9aa6c8;
+      --accent1: #4da6ff;
+      --accent2: #b84dff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #121a36 0%, var(--bg) 70%);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 16px 14px 88px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 1.5px;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: #cfe0ff;
+    }
+
+    .greeting h1 {
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .greeting .name {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.1;
+      margin-top: 2px;
+    }
+
+    .status {
+      color: var(--accent1);
+      font-size: 13px;
+      margin-top: 6px;
+    }
+
+    .orb-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 22px 0 18px;
+    }
+
+    .orb {
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(77, 166, 255, 0.16), rgba(7, 9, 19, 0.9) 72%);
+      box-shadow: 0 0 35px rgba(77, 166, 255, 0.25), inset 0 0 25px rgba(184, 77, 255, 0.22);
+      border: 2px solid rgba(110, 175, 255, 0.45);
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .orb:active {
+      transform: scale(0.97);
+    }
+
+    .orb.listening {
+      animation: pulse 1.5s infinite;
+      border-color: #6df0ff;
+      box-shadow: 0 0 45px rgba(109, 240, 255, 0.45), inset 0 0 30px rgba(184, 77, 255, 0.35);
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    .orb small {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .orb strong {
+      font-size: 28px;
+      letter-spacing: 3px;
+    }
+
+    .orb span {
+      margin-top: 8px;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      color: #8ce8ff;
+    }
+
+    .quick-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 11px 8px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      border-color: var(--accent1);
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .card-val {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .card-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .prompt-box {
+      display: flex;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 8px 6px 14px;
+      margin-bottom: 14px;
+    }
+
+    .prompt-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .send-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .panel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .chat-log {
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .msg {
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.4;
+      max-width: 88%;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: #28427a;
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    textarea, select {
+      width: 100%;
+      background: rgba(8, 12, 24, 0.8);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+
+    .saved-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .saved-item {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+
+    .nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 440px;
+      background: rgba(10, 14, 28, 0.95);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 8px 6px;
+    }
+
+    .nav button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 4px;
+      cursor: pointer;
+    }
+
+    .nav button.active {
+      color: var(--accent1);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">HUNTER</div>
+      <div class="badge" id="energyBadge">⚡ Ready</div>
+    </div>
+
+    <div class="greeting">
+      <h1 id="greetText">Hello,</h1>
+      <div class="name">Akash</div>
+      <div class="status" id="statusText">Tap circle to speak</div>
+    </div>
+
+    <div class="orb-wrap">
+      <div class="orb" id="orbBtn" title="Bolne ke liye tap karein">
+        <small>AI ASSISTANT</small>
+        <strong>HUNTER</strong>
+        <span id="orbLabel">TAP TO SPEAK</span>
+      </div>
+    </div>
+
+    <div class="quick-row">
+      <button class="btn" onclick="quickAction('Music')">🎵 Music</button>
+      <button class="btn" onclick="quickAction('Study')">📖 Study</button>
+      <button class="btn" onclick="openTab('memories')">📝 Journal</button>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-title">☁️ Weather</div>
+        <div class="card-val">—</div>
+        <div class="card-sub">No data</div>
+      </div>
+      <div class="card">
+        <div class="card-title">📅 Today</div>
+        <div class="card-val" id="dayNum">--</div>
+        <div class="card-sub" id="dayLabel">Loading...</div>
+      </div>
+      <div class="card">
+        <div class="card-title">♡ Mood</div>
+        <div class="card-val" id="moodVal">Warm</div>
+        <div class="card-sub">All good</div>
+      </div>
+    </div>
+
+    <form class="prompt-box" onsubmit="handlePrompt(event)">
+      <input id="promptInput" type="text" placeholder="Ask Hunter anything..." autocomplete="off" />
+      <button class="send-btn" type="submit">➤</button>
+    </form>
+
+    <!-- Home / Chat Panel -->
+    <div class="panel active" id="panel-home">
+      <div class="chat-log" id="chatLog">
+        <div class="msg bot">Hi Akash! Main Hunter hoon. Kuch puchhna ho ya study/journal shuru karna ho to batao.</div>
+      </div>
+    </div>
+
+    <!-- Scan Panel -->
+    <div class="panel" id="panel-scan">
+      <strong>📷 Scan</strong>
+      <p style="font-size:12px; color:var(--muted); margin-top:4px;">
+        Photo ya notes select karke preview dekhein (AI vision API jodne ke baad analysis bhi kaam karega).
+      </p>
+      <input type="file" accept="image/*" id="scanFile" style="margin-top:10px; font-size:12px;" />
+      <div id="scanPreview" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- Memories / Journal Panel -->
+    <div class="panel" id="panel-memories">
+      <strong>🧠 Memories & Journal</strong>
+      <select id="moodSelect" onchange="changeMood()">
+        <option value="Warm">Mood: Warm</option>
+        <option value="Focused">Mood: Focused</option>
+        <option value="Chill">Mood: Chill</option>
+        <option value="Tired">Mood: Tired</option>
+      </select>
+      <textarea id="noteInput" rows="2" placeholder="Aaj ki koi yaad ya note likho..."></textarea>
+      <button class="btn" style="width:100%; margin-top:8px;" onclick="saveNote()">Save Memory</button>
+      <div class="saved-list" id="notesList"></div>
+    </div>
+
+    <!-- Chat Panel -->
+    <div class="panel" id="panel-chat">
+      <strong>💬 Hunter Chat & Voice</strong>
+      <p style="font-size:12px; color:var(--muted); margin-top:4px;">
+        Hunter ki awaaz yahan se chuno. Real AI replies ke liye AI API backend se jodi ja sakti hai.
+      </p>
+      <select id="voiceSelect" onchange="onVoiceChange()"></select>
+      <label style="font-size:12px; color:var(--muted); display:block; margin-top:10px;">
+        Pitch (ladki jaisi = zyada): <span id="pitchVal">1.25</span>
+      </label>
+      <input type="range" id="pitchRange" min="0.8" max="2" step="0.05" value="1.25" style="width:100%;" oninput="onPitchChange()" />
+      <button class="btn" style="width:100%; margin-top:10px;" onclick="speak('Namaste Akash, main Hunter hoon. Meri awaaz kaisi lag rahi hai?')">🔊 Awaaz test karo</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="active" id="nav-home" onclick="openTab('home')">🏠 Home</button>
+    <button id="nav-scan" onclick="openTab('scan')">📷 Scan</button>
+    <button id="nav-memories" onclick="openTab('memories')">💡 Memories</button>
+    <button id="nav-chat" onclick="openTab('chat')">💬 Chat</button>
+  </nav>
+
+  <script>
+    window.addEventListener("error", function (e) {
+      var b = document.getElementById("errBanner");
+      if (!b) {
+        b = document.createElement("div");
+        b.id = "errBanner";
+        b.style.cssText = "position:fixed;top:0;left:0;right:0;background:#a00;color:#fff;font-size:12px;padding:6px 10px;z-index:99";
+        document.body.appendChild(b);
+      }
+      b.textContent = "JS error: " + e.message + " (line " + e.lineno + ")";
+    });
+    const hr = new Date().getHours();
+    const greetEl = document.getElementById("greetText");
+    if (hr < 12) greetEl.textContent = "Good morning,";
+    else if (hr < 17) greetEl.textContent = "Good afternoon,";
+    else greetEl.textContent = "Good evening,";
+
+    const now = new Date();
+    document.getElementById("dayNum").textContent = now.getDate();
+    document.getElementById("dayLabel").textContent = now.toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short"
+    });
+
+    const orbBtn = document.getElementById("orbBtn");
+    const orbLabel = document.getElementById("orbLabel");
+    const statusText = document.getElementById("statusText");
+
+    // ---------- VOICE OUTPUT (female voice) ----------
+    const FEMALE_HINTS = /female|woman|girl|swara|heera|kalpana|lekha|neerja|google.*(hindi|हिन्दी)|hi-in-x-(hia|hic|cfn)|aditi|raveena|priya/i;
+    const MALE_HINTS = /\bmale\b|madhur|hemant|prabhat|ravi|rishi|hi-in-x-(hid|hie)/i;
+    let voices = [];
+    let selectedVoiceURI = localStorage.getItem("hunter_voice") || "";
+    let pitch = parseFloat(localStorage.getItem("hunter_pitch") || "1.25");
+
+    function loadVoices() {
+      if (!("speechSynthesis" in window)) return;
+      voices = window.speechSynthesis.getVoices();
+      const sel = document.getElementById("voiceSelect");
+      if (!voices.length) { sel.innerHTML = "<option>Koi voice nahi mili</option>"; return; }
+
+      // Hindi pehle, phir English-India, phir baaki
+      const rank = (v) => v.lang.startsWith("hi") ? 0 : v.lang === "en-IN" ? 1 : 2;
+      const sorted = [...voices].sort((x, y) => rank(x) - rank(y));
+      sel.innerHTML = sorted.map(v =>
+        `<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join("");
+
+      if (!voices.some(v => v.voiceURI === selectedVoiceURI)) {
+        const best = pickFemaleVoice();
+        selectedVoiceURI = best ? best.voiceURI : sorted[0].voiceURI;
+      }
+      sel.value = selectedVoiceURI;
+    }
+
+    function pickFemaleVoice() {
+      const hindi = voices.filter(v => v.lang.toLowerCase().startsWith("hi"));
+      const indian = voices.filter(v => v.lang === "en-IN");
+      const pool = hindi.length ? hindi : indian.length ? indian : voices;
+      return pool.find(v => FEMALE_HINTS.test(v.name + " " + v.voiceURI))
+          || pool.find(v => !MALE_HINTS.test(v.name + " " + v.voiceURI))
+          || pool[0];
+    }
+
+    function onVoiceChange() {
+      selectedVoiceURI = document.getElementById("voiceSelect").value;
+      localStorage.setItem("hunter_voice", selectedVoiceURI);
+      speak("Ye meri nayi awaaz hai.");
+    }
+
+    function onPitchChange() {
+      pitch = parseFloat(document.getElementById("pitchRange").value);
+      document.getElementById("pitchVal").textContent = pitch.toFixed(2);
+      localStorage.setItem("hunter_pitch", pitch);
+    }
+
+    try {
+      if ("speechSynthesis" in window) {
+        loadVoices();
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+      }
+    } catch (e) {}
+    document.getElementById("pitchRange").value = pitch;
+    document.getElementById("pitchVal").textContent = pitch.toFixed(2);
+
+    function speak(text) {
+      try {
+        if (!("speechSynthesis" in window)) return;
+        const clean = text.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]/g, "");
+        const say = (useVoice) => {
+          const utter = new SpeechSynthesisUtterance(clean);
+          const v = useVoice ? voices.find(x => x.voiceURI === selectedVoiceURI) : null;
+          if (v) { utter.voice = v; utter.lang = v.lang; } else { utter.lang = "hi-IN"; }
+          utter.pitch = pitch;
+          utter.rate = 1;
+          utter.onerror = () => { if (useVoice) say(false); };
+          window.speechSynthesis.speak(utter);
+        };
+        window.speechSynthesis.cancel();
+        say(true);
+      } catch (err) { /* awaaz fail ho to bhi text reply dikhta rahe */ }
+    }
+
+    // ---------- VOICE INPUT (mic) ----------
+    let listening = false;
+    let recognition = null;
+    const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const NativeSR = isNative ? window.Capacitor.Plugins.SpeechRecognition : null;
+    const WebSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function setMicState(active, message) {
+      listening = active;
+      orbBtn.classList.toggle("listening", active);
+      orbLabel.textContent = active ? "LISTENING..." : "TAP TO SPEAK";
+      statusText.textContent = message;
+    }
+
+    function handleSpoken(spoken) {
+      spoken = (spoken || "").trim();
+      if (!spoken) {
+        statusText.textContent = "Awaaz samajh nahi aayi. Dobara tap karo.";
+        return;
+      }
+      addMessage(spoken, "user");
+      replyFromHunter(spoken);
+    }
+
+    // Browser: pehle mic permission explicitly maango
+    async function ensureBrowserMic() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop());
+        return true;
+      } catch (e) {
+        setMicState(false, "Mic permission blocked hai. Settings mein Allow karo.");
+        return false;
+      }
+    }
+
+    if (WebSR && !isNative) {
+      recognition = new WebSR();
+      recognition.lang = "hi-IN";
+      recognition.interimResults = false;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => setMicState(true, "Listening... Ab bolo");
+      recognition.onresult = (e) => handleSpoken(e.results[0][0].transcript);
+      recognition.onerror = (e) => {
+        const msg = e.error === "no-speech" ? "Kuch sunai nahi diya. Dobara tap karo."
+                  : e.error === "not-allowed" ? "Mic permission Allow karo."
+                  : "Mic error: " + e.error;
+        setMicState(false, msg);
+      };
+      recognition.onend = () => { if (listening) setMicState(false, "Tap karke dobara bolo."); };
+    }
+
+    async function startNativeListening() {
+      try {
+        const { available } = await NativeSR.available();
+        if (!available) { setMicState(false, "Is phone mein speech recognition nahi hai (Google app install karo)."); return; }
+        let perm = await NativeSR.checkPermissions();
+        if (perm.speechRecognition !== "granted") perm = await NativeSR.requestPermissions();
+        if (perm.speechRecognition !== "granted") { setMicState(false, "Mic permission do: Settings > Apps > Hunter > Permissions."); return; }
+        setMicState(true, "Listening... Ab bolo");
+        const res = await NativeSR.start({ language: "hi-IN", maxResults: 1, partialResults: false, popup: false });
+        setMicState(false, "Tap karke dobara bolo.");
+        if (res && res.matches && res.matches.length) handleSpoken(res.matches[0]);
+      } catch (err) {
+        setMicState(false, "Mic error: " + (err && err.message ? err.message : err));
+      }
+    }
+
+    orbBtn.addEventListener("click", async () => {
+      if (isNative && NativeSR) {
+        if (listening) { try { await NativeSR.stop(); } catch (_) {} setMicState(false, "Mic paused."); }
+        else startNativeListening();
+        return;
+      }
+      if (!recognition) {
+        statusText.textContent = "Voice input yahan supported nahi hai. Chrome mein HTTPS par kholo ya APK use karo.";
+        return;
+      }
+      if (listening) {
+        try { recognition.stop(); } catch (_) {}
+        setMicState(false, "Mic paused. Dobara bolne ke liye tap karo.");
+        return;
+      }
+      if (!(await ensureBrowserMic())) return;
+      try {
+        statusText.textContent = "Mic start ho raha hai...";
+        recognition.start();
+      } catch (err) {
+        setMicState(false, "Mic start nahi hua. Dobara tap karo.");
+      }
+    });
+
+    function addMessage(text, sender) {
+      const log = document.getElementById("chatLog");
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function replyFromHunter(text) {
+      const lower = text.toLowerCase();
+      let reply = `Akash, maine suna: "${text}". Jab aap isko real AI API se jodenge, tab Hunter aur smart jawab dega!`;
+      if (/\b(hello|hi|hey|namaste)\b/.test(lower)) {
+        reply = "Hey Akash! Hunter yahan hai. Batao aaj kya plan hai?";
+      } else if (lower.includes("study") || lower.includes("padhai")) {
+        reply = "Chalo Akash, study shuru karte hain! Kaunsa topic ya subject padhna hai?";
+      }
+      addMessage(reply, "bot");
+      speak(reply);
+    }
+
+    function handlePrompt(e) {
+      e.preventDefault();
+      const input = document.getElementById("promptInput");
+      const val = input.value.trim();
+      if (!val) return;
+      openTab("home");
+      addMessage(val, "user");
+      input.value = "";
+      replyFromHunter(val);
+    }
+
+    function quickAction(mode) {
+      openTab("home");
+      const msg = mode === "Music"
+        ? "Akash, music mode on hai. Apni favourite playlist ya vibe batao!"
+        : "Akash, study mode ready hai. Aaj kaunsa topic revise karna hai?";
+      addMessage(msg, "bot");
+      speak(msg);
+    }
+
+    function openTab(tab) {
+      ["home", "scan", "memories", "chat"].forEach((t) => {
+        document.getElementById("panel-" + t).classList.toggle("active", t === tab);
+        document.getElementById("nav-" + t).classList.toggle("active", t === tab);
+      });
+    }
+
+    function changeMood() {
+      const m = document.getElementById("moodSelect").value;
+      document.getElementById("moodVal").textContent = m;
+    }
+
+    function saveNote() {
+      const input = document.getElementById("noteInput");
+      const text = input.value.trim();
+      if (!text) return;
+      const notes = JSON.parse(localStorage.getItem("hunter_notes") || "[]");
+      notes.unshift({ text, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+      localStorage.setItem("hunter_notes", JSON.stringify(notes));
+      input.value = "";
+      renderNotes();
+    }
+
+    function renderNotes() {
+      const notes = JSON.parse(localStorage.getItem("hunter_notes") || "[]");
+      const list = document.getElementById("notesList");
+      const esc = (t) => t.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      list.innerHTML = notes.map((n) => `<div class="saved-item">• ${esc(n.text)} <span style="color:var(--muted)">(${n.time})</span></div>`).join("");
+    }
+
+    document.getElementById("scanFile").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      document.getElementById("scanPreview").innerHTML = `<img src="${url}" style="max-width:100%; border-radius:12px;" />`;
+    });
+
+    renderNotes();
+  </script>
+</body>
+</html>
