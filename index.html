@@ -399,9 +399,9 @@
       </p>
       <select id="voiceSelect" onchange="onVoiceChange()"></select>
       <label style="font-size:12px; color:var(--muted); display:block; margin-top:10px;">
-        Pitch (ladki jaisi = zyada): <span id="pitchVal">1.25</span>
+        Pitch (ladke jaisi = kam, ladki jaisi = zyada): <span id="pitchVal">0.85</span>
       </label>
-      <input type="range" id="pitchRange" min="0.8" max="2" step="0.05" value="1.25" style="width:100%;" oninput="onPitchChange()" />
+      <input type="range" id="pitchRange" min="0.5" max="2" step="0.05" value="0.85" style="width:100%;" oninput="onPitchChange()" />
       <button class="btn" style="width:100%; margin-top:10px;" onclick="speak('Namaste Akash, main Hunter hoon. Meri awaaz kaisi lag rahi hai?')">🔊 Awaaz test karo</button>
 
       <div style="margin-top:16px; border-top:1px solid var(--border); padding-top:12px;">
@@ -454,14 +454,14 @@
     const orbLabel = document.getElementById("orbLabel");
     const statusText = document.getElementById("statusText");
 
-    // ---------- VOICE OUTPUT (female voice) ----------
+    // ---------- VOICE OUTPUT (male voice) ----------
     const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     const NativeTTS = isNative && window.Capacitor.Plugins ? window.Capacitor.Plugins.TextToSpeech : null;
     const FEMALE_HINTS = /female|woman|girl|swara|heera|kalpana|lekha|neerja|google.*(hindi|हिन्दी)|hi-in-x-(hia|hic|cfn)|aditi|raveena|priya/i;
     const MALE_HINTS = /\bmale\b|madhur|hemant|prabhat|ravi|rishi|hi-in-x-(hid|hie)/i;
     let voices = [];
-    let selectedVoiceURI = localStorage.getItem("hunter_voice") || "";
-    let pitch = parseFloat(localStorage.getItem("hunter_pitch") || "1.25");
+    let selectedVoiceURI = localStorage.getItem("hunter_voice_m") || "";
+    let pitch = parseFloat(localStorage.getItem("hunter_pitch_m") || "0.85");
 
     function renderVoiceList() {
       const sel = document.getElementById("voiceSelect");
@@ -496,21 +496,21 @@
       const hindi = voices.filter(v => v.lang.toLowerCase().replace("_", "-").startsWith("hi"));
       const indian = voices.filter(v => v.lang.replace("_", "-") === "en-IN");
       const pool = hindi.length ? hindi : indian.length ? indian : voices;
-      return pool.find(v => FEMALE_HINTS.test(v.name + " " + v.voiceURI))
-          || pool.find(v => !MALE_HINTS.test(v.name + " " + v.voiceURI))
+      return pool.find(v => MALE_HINTS.test(v.name + " " + v.voiceURI))
+          || pool.find(v => !FEMALE_HINTS.test(v.name + " " + v.voiceURI))
           || pool[0];
     }
 
     function onVoiceChange() {
       selectedVoiceURI = document.getElementById("voiceSelect").value;
-      localStorage.setItem("hunter_voice", selectedVoiceURI);
+      localStorage.setItem("hunter_voice_m", selectedVoiceURI);
       speak("Ye meri nayi awaaz hai.");
     }
 
     function onPitchChange() {
       pitch = parseFloat(document.getElementById("pitchRange").value);
       document.getElementById("pitchVal").textContent = pitch.toFixed(2);
-      localStorage.setItem("hunter_pitch", pitch);
+      localStorage.setItem("hunter_pitch_m", pitch);
     }
 
     try {
@@ -656,8 +656,9 @@
 
     // ---------- AI BRAIN (Gemini) ----------
     const SYSTEM_PROMPT =
-      "Tum Hunter ho, Akash ki friendly female AI assistant. Akash se Hinglish (Roman Hindi + English mix) mein baat karo, " +
-      "jab tak wo kisi aur bhasha mein na likhe. Jawab chhote rakho (2-4 vaakya) kyunki tumhara jawab bol kar sunaya jata hai. " +
+      "Tum Hunter ho, Akash ke dost jaise male AI assistant. Khud ke liye hamesha male shabd use karo (main bol raha hoon, main soch raha hoon, main karunga). " +
+      "Akash se Hinglish (Roman Hindi + English mix) mein baat karo, jab tak wo kisi aur bhasha mein na likhe. " +
+      "Jawab chhote rakho (2-4 vaakya) kyunki tumhara jawab bol kar sunaya jata hai. " +
       "Markdown, bullets, emojis ya special symbols mat use karo. Study, journal, music aur rozmarra ke sawaalon mein madad karo.";
     const MODEL_FALLBACKS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
     let history = [];
@@ -742,7 +743,7 @@
         speak(r);
         return;
       }
-      addMessage("Hunter soch rahi hai...", "bot");
+      addMessage("Hunter soch raha hai...", "bot");
       const log = document.getElementById("chatLog");
       const thinking = log.lastElementChild;
       try {
