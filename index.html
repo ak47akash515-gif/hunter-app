@@ -403,6 +403,19 @@
       </label>
       <input type="range" id="pitchRange" min="0.8" max="2" step="0.05" value="1.25" style="width:100%;" oninput="onPitchChange()" />
       <button class="btn" style="width:100%; margin-top:10px;" onclick="speak('Namaste Akash, main Hunter hoon. Meri awaaz kaisi lag rahi hai?')">🔊 Awaaz test karo</button>
+
+      <div style="margin-top:16px; border-top:1px solid var(--border); padding-top:12px;">
+        <strong>🧠 AI Brain (Gemini)</strong>
+        <p style="font-size:12px; color:var(--muted); margin-top:4px;">
+          aistudio.google.com se free API key banao aur yahan paste karo. Key sirf aapke phone mein save hoti hai.
+        </p>
+        <input id="apiKeyInput" type="password" placeholder="Gemini API key paste karo" autocomplete="off"
+          style="width:100%; margin-top:8px; background:rgba(8,12,24,0.8); border:1px solid var(--border); color:var(--text); border-radius:12px; padding:10px; font-size:13px;" />
+        <input id="modelInput" type="text" placeholder="Model (default: gemini-3.5-flash-lite)" autocomplete="off"
+          style="width:100%; margin-top:8px; background:rgba(8,12,24,0.8); border:1px solid var(--border); color:var(--text); border-radius:12px; padding:10px; font-size:13px;" />
+        <button class="btn" style="width:100%; margin-top:8px;" onclick="saveApiSettings()">💾 Save & Test</button>
+        <div id="apiStatus" style="font-size:12px; color:var(--muted); margin-top:6px;"></div>
+      </div>
     </div>
   </div>
 
@@ -641,16 +654,108 @@
       log.scrollTop = log.scrollHeight;
     }
 
-    function replyFromHunter(text) {
-      const lower = text.toLowerCase();
-      let reply = `Akash, maine suna: "${text}". Jab aap isko real AI API se jodenge, tab Hunter aur smart jawab dega!`;
-      if (/\b(hello|hi|hey|namaste)\b/.test(lower)) {
-        reply = "Hey Akash! Hunter yahan hai. Batao aaj kya plan hai?";
-      } else if (lower.includes("study") || lower.includes("padhai")) {
-        reply = "Chalo Akash, study shuru karte hain! Kaunsa topic ya subject padhna hai?";
+    // ---------- AI BRAIN (Gemini) ----------
+    const SYSTEM_PROMPT =
+      "Tum Hunter ho, Akash ki friendly female AI assistant. Akash se Hinglish (Roman Hindi + English mix) mein baat karo, " +
+      "jab tak wo kisi aur bhasha mein na likhe. Jawab chhote rakho (2-4 vaakya) kyunki tumhara jawab bol kar sunaya jata hai. " +
+      "Markdown, bullets, emojis ya special symbols mat use karo. Study, journal, music aur rozmarra ke sawaalon mein madad karo.";
+    const MODEL_FALLBACKS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
+    let history = [];
+
+    function getApiKey() { return (localStorage.getItem("hunter_api_key") || "").trim(); }
+    function getModel() { return (localStorage.getItem("hunter_model") || "").trim(); }
+
+    function loadApiSettings() {
+      document.getElementById("apiKeyInput").value = getApiKey();
+      document.getElementById("modelInput").value = getModel();
+    }
+
+    async function saveApiSettings() {
+      const key = document.getElementById("apiKeyInput").value.trim();
+      const model = document.getElementById("modelInput").value.trim();
+      localStorage.setItem("hunter_api_key", key);
+      localStorage.setItem("hunter_model", model);
+      const st = document.getElementById("apiStatus");
+      if (!key) { st.textContent = "Key hata di gayi."; return; }
+      st.textContent = "Test ho raha hai...";
+      try {
+        const r = await askGemini("Sirf ek chhota sa hello bolo.", true);
+        st.textContent = "✅ Chal gaya! Hunter ne kaha: " + r;
+        speak(r);
+      } catch (e) {
+        st.textContent = "❌ " + e.message;
       }
-      addMessage(reply, "bot");
-      speak(reply);
+    }
+
+    async function askGemini(userText, isTest) {
+      const key = getApiKey();
+      const custom = getModel();
+      const models = custom ? [custom, ...MODEL_FALLBACKS] : MODEL_FALLBACKS;
+      const contents = isTest ? [{ role: "user", parts: [{ text: userText }] }]
+                              : [...history, { role: "user", parts: [{ text: userText }] }];
+      let lastErr = "Unknown error";
+      for (const m of models) {
+        const url = "https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(key);
+        let res;
+        try {
+          res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              contents: contents,
+              generationConfig: { maxOutputTokens: 700, temperature: 0.8 }
+            })
+          });
+        } catch (netErr) {
+          throw new Error("Internet ya network problem. Connection check karo.");
+        }
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+          const out = parts ? parts.map(p => p.text || "").join("").trim() : "";
+          if (!out) throw new Error("Khali jawab aaya. Dobara try karo.");
+          return out;
+        }
+        const msg = (data.error && data.error.message) || ("HTTP " + res.status);
+        lastErr = msg;
+        if (res.status === 404 || /not found|no longer available|not supported/i.test(msg)) continue; // agla model try karo
+        if (res.status === 400 && /API key/i.test(msg)) throw new Error("API key galat hai. Dobara copy karke paste karo.");
+        if (res.status === 403) throw new Error("API key ko permission nahi hai ya galat hai.");
+        if (res.status === 429) throw new Error("Free limit poori ho gayi. Thodi der baad try karo.");
+        throw new Error(msg);
+      }
+      throw new Error("Koi model nahi mila: " + lastErr);
+    }
+
+    function cannedReply(text) {
+      const lower = text.toLowerCase();
+      if (/\b(hello|hi|hey|namaste)\b/.test(lower)) return "Hey Akash! Hunter yahan hai. Batao aaj kya plan hai?";
+      if (lower.includes("study") || lower.includes("padhai")) return "Chalo Akash, study shuru karte hain! Kaunsa topic ya subject padhna hai?";
+      return 'Akash, maine suna: "' + text + '". Smart jawab ke liye Chat tab mein apni Gemini API key daalo.';
+    }
+
+    async function replyFromHunter(text) {
+      if (!getApiKey()) {
+        const r = cannedReply(text);
+        addMessage(r, "bot");
+        speak(r);
+        return;
+      }
+      addMessage("Hunter soch rahi hai...", "bot");
+      const log = document.getElementById("chatLog");
+      const thinking = log.lastElementChild;
+      try {
+        const answer = await askGemini(text, false);
+        history.push({ role: "user", parts: [{ text }] });
+        history.push({ role: "model", parts: [{ text: answer }] });
+        if (history.length > 20) history = history.slice(-20);
+        thinking.textContent = answer;
+        log.scrollTop = log.scrollHeight;
+        speak(answer);
+      } catch (e) {
+        thinking.textContent = "Oops: " + e.message;
+      }
     }
 
     function handlePrompt(e) {
@@ -711,6 +816,7 @@
     });
 
     renderNotes();
+    loadApiSettings();
   </script>
 </body>
 </html>
